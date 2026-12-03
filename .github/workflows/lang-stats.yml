@@ -5,6 +5,7 @@ on:
     - cron: '0 */4 * * *' # Every 4 hours, change it accordingly
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  SALT: ${{ github.run_id }}-${{ github.run_attempt }}
 jobs:
   stats:
     permissions: write-all
@@ -14,17 +15,26 @@ jobs:
       - uses: actions/checkout@v5
         name: Check out current commit
 
+      - name: Debug cache headers (remove once confirmed)
+        run: |
+          for u in \
+            "https://githubstats.johnsoftich.me/api/top-langs/?username=jsoftich&theme=dark&langs_count=10&exclude_repo=merlin-web;NFS-FloodTools-Site&salt=1&hide=xslt,html,batchfile,xBase" \
+            "https://johnsoftich.com/apps/github-streak/?user=jsoftich&theme=dark&salt=1&exclude_days=Sun"; do
+            echo "== $u"
+            curl -sSI "$u" | grep -iE 'HTTP/|age:|cache|x-vercel|cf-ray|date' || true
+          done
+
       - name: Download the stats file
         run: |
           mkdir -p grs
-          curl -fsSL -o grs/lang-stats.svg \
-            "https://githubstats.johnsoftich.me/api/top-langs/?username=jsoftich&theme=dark&langs_count=10&exclude_repo=merlin-web;NFS-FloodTools-Site&salt=1&hide=xslt,html,batchfile,xBase"
+          curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' -o grs/lang-stats.svg \
+            "https://githubstats.johnsoftich.me/api/top-langs/?username=jsoftich&theme=dark&langs_count=10&exclude_repo=merlin-web;NFS-FloodTools-Site&hide=xslt,html,batchfile,xBase&cache_seconds=14400&salt=${SALT}"
 
       - name: Download the streak file
         run: |
           mkdir -p grs
-          curl -fsSL -o grs/streak-stats.svg \
-            "https://johnsoftich.com/apps/github-streak/?user=jsoftich&theme=dark&salt=1&exclude_days=Sun"
+          curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' -o grs/streak-stats.svg \
+            "https://johnsoftich.com/apps/github-streak/?user=jsoftich&theme=dark&exclude_days=Sun&salt=${SALT}"
 
       - uses: actions/upload-artifact@v5
         with:
